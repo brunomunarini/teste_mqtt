@@ -409,11 +409,52 @@
         //const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
 		const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 
+        function getGreeting() {
+            const h = new Date().getHours();
+            if (h >= 5 && h < 12) return 'Bom dia!';
+            if (h >= 12 && h < 18) return 'Boa tarde!';
+            if (h >= 18 && h < 23) return 'Boa noite!';
+            return 'Boa madrugada!';
+        }
+
+        function centerText(text, width) {
+            const pad = Math.max(0, width - text.length);
+            const left = Math.floor(pad / 2);
+            return ' '.repeat(left) + text + ' '.repeat(pad - left);
+        }
+
+        function publishGreeting() {
+            const greeting = getGreeting();
+            const line = centerText(greeting, 16);
+            const msg = '                \n' + line + '\n                \n                ';
+            client.publish('linha/todas', msg);
+        }
+
+        function scheduleNextGreeting() {
+            const now = new Date();
+            const h = now.getHours();
+            const boundaries = [5, 12, 18, 23];
+            let nextHour = boundaries.find(b => b > h);
+            const next = new Date(now);
+            if (nextHour !== undefined) {
+                next.setHours(nextHour, 0, 0, 0);
+            } else {
+                next.setDate(next.getDate() + 1);
+                next.setHours(5, 0, 0, 0);
+            }
+            setTimeout(() => {
+                publishGreeting();
+                scheduleNextGreeting();
+            }, next - now);
+        }
+
         client.on('connect', function () {
             client.subscribe('apice/andar');
             client.subscribe('apice/porta');
             client.subscribe('apice/sentido');
             client.subscribe('linha/#');
+            publishGreeting();
+            scheduleNextGreeting();
         });
 
         client.on('message', function (topic, message) {
